@@ -1,0 +1,4 @@
+# This file records the segment order used by Manim.
+file 'file:/scratch/users/P103630/my-project/media/videos/main/480p15/partial_movie_files/DefaultTemplate/307f5041d4454ebc1fd4220431cabc3e3df21e8ebd07ed65a05f6e4a9bb1c68f.mp4'
+file 'file:/scratch/users/P103630/my-project/media/videos/main/480p15/partial_movie_files/DefaultTemplate/adf805ec2bf05e45de366882057e37c6da30990ec97f8bdf429bfb1915c5fe4b.mp4'
+file 'file:/scratch/users/P103630/my-project/media/videos/main/480p15/partial_movie_files/DefaultTemplate/857cca849e3126985fab9242927864d70a45fc81518f54b555bbe25892ed8181.mp4'
