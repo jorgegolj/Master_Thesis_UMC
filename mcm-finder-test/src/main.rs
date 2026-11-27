@@ -1,24 +1,33 @@
-use std::path::Path;
+use std::{fs::File, io::Write, path::Path};
+use std::fs;
+use std::path::PathBuf;
+
 
 use annolog::CollectorBuilder;
 use mcm_finder_lib::{
     dataset::VecDataset,
     logger::SolverEvent,
     solvers::{
-        AnnealingStarter::Trivial, GreedySolver, HillClimberSolver, InitialSolver, Refinements,
-        Solver,
+        AnnealingStarter::{External, Trivial}, AnnealingTemperature, 
+        ConstructiveStrategy, GreedySolver,
+        InitialSolver::{Construct, ConstructBeam, Merge, MergeBeam, None},
+        Refinements, 
+        SimulatedAnnealingSolver, 
+        ParallelTemperatureCurve, ParallelTemperingSolver,
+        AdaptiveAnnealingSolver, AnnealingStarter, Solver
     },
 };
 
 use clap::{Parser, Subcommand};
 use kdam::{par_tqdm, tqdm};
 use miette::{IntoDiagnostic, Result};
-
 use rand::{RngExt, distr::Alphanumeric};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
-mod annealing;
-mod parallel;
+//mod annealing;
+//mod parallel;
+
+use ron::ser::PrettyConfig;
 
 #[derive(Debug, Parser)]
 struct Cli {
@@ -28,473 +37,222 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    Greedy,
-    TabuDivergence,
-    TabuDivergenceLower,
-    PureTabu,
-    MergeBeam,
-    LocalBeam,
-    ConstructBeam,
-    Annealing,
-    AnnealingTiming,
-    AnnealingShapes,
-    Adaptive,
-    ParallelTiming,
-    ParallelTempering,
-    ParallelTemperingShorter,
-    ParallelTemperingLessShort,
-    ParallelTemperingLonger,
-    ParallelWithTabu,
-    ParallelHotter,
-    ParallelLessPools,
-    ParallelRandomSwaps,
-    Lahc,
-    HeatingTest,
+   // ParallelTempering{
+   //     #[arg(long)]
+   //     group: String,
+
+   //     #[arg(long, value_delimiter = ',', required = true)]
+   //     subjects: Vec<i32>,
+
+   //     #[arg(long, default_value_t = 15)]
+   //     window_size: i32,
+   // },
+   // AdaptiveAnnealing{
+   //     #[arg(long)]
+  //      group: String,
+
+   //     #[arg(long, value_delimiter = ',', required = true)]
+   //     subjects: Vec<i32>,
+
+   //     #[arg(long, default_value_t = 15)]
+   //     window_size: i32,
+   // },
+   // Greedy{
+   //     #[arg(long)]
+   //     group: String,
+
+   //     #[arg(long, value_delimiter = ',', required = true)]
+   //     subjects: Vec<i32>,
+
+   //     #[arg(long, default_value_t = 15)]
+   //     window_size: i32,
+   // },
+   // Annealing{
+   //     #[arg(long)]
+   //     group: String,
+
+   //     #[arg(long, value_delimiter = ',', required = true)]
+   //     subjects: Vec<i32>,
+
+   //     #[arg(long, default_value_t = 15)]
+   //     window_size: i32,
+   // },
+     #[command(name = "adaptive-greedy")]
+    AdaptiveAnnealingGreedy {
+        #[arg(long)]
+        group: String,
+
+        #[arg(long, value_delimiter = ',', required = true)]
+        subjects: Vec<i32>,
+
+        #[arg(long, default_value_t = 15)]
+        window_size: i32,
+    },
+
 }
 
 fn main() -> Result<()> {
     let args = Cli::try_parse().unwrap_or_else(|error| error.exit());
 
     match args.command {
-        Commands::Greedy => greedy_test()?,
-        Commands::TabuDivergence => tabu_test()?,
-        Commands::TabuDivergenceLower => tabu_test_2()?,
-        Commands::PureTabu => pure_tabu()?,
-        Commands::MergeBeam => merge_beam()?,
-        Commands::LocalBeam => local_beam()?,
-        Commands::ConstructBeam => construct_beam_timing()?,
-        Commands::Annealing => annealing::annealing_length()?,
-        Commands::AnnealingTiming => annealing::annealing_timing()?,
-        Commands::AnnealingShapes => annealing::annealing_shapes()?,
-        Commands::Adaptive => annealing::adaptive_annealing()?,
-        Commands::ParallelTiming => parallel::parallel_timing()?,
-        Commands::ParallelTempering => parallel::parallel_tempering()?,
-        Commands::ParallelTemperingShorter => parallel::parallel_tempering_shorter()?,
-        Commands::ParallelTemperingLessShort => parallel::parallel_tempering_less_short()?,
-        Commands::ParallelTemperingLonger => parallel::parallel_tempering_longer()?,
-        Commands::ParallelWithTabu => parallel::parallel_tempering_tabu()?,
-        Commands::ParallelHotter => parallel::parallel_tempering_hotter()?,
-        Commands::ParallelLessPools => parallel::parallel_tempering_less_pools()?,
-        Commands::ParallelRandomSwaps => parallel::parallel_tempering_random_swaps()?,
-        Commands::Lahc => lahc_hist_size()?,
-        Commands::HeatingTest => annealing::heating_test()?,
+       // Commands::Greedy{
+       //     group,
+       //     subjects,
+       //     window_size,
+       // } => greedy_test(&group, &subjects, window_size)?,
+       // Commands::Annealing {
+       //     group,
+       //     subjects,
+       //     window_size,
+       // } => annealing_test(&group, &subjects, window_size)?,
+       // Commands::AdaptiveAnnealing {
+       //     group,
+       //     subjects,
+       //     window_size,
+       // } => adaptive_annealing_test(&group, &subjects, window_size)?,
+       // Commands::ParallelTempering {
+       //     group,
+       //     subjects,
+       //     window_size,
+       // } => parallel_tempering_test(&group, &subjects, window_size)?,
+
+        Commands::AdaptiveAnnealingGreedy {
+            group,
+            subjects,
+            window_size,
+        } => aa_greedy_test(&group, &subjects, window_size)?,
     };
 
-    Ok(())
-}
-
-pub fn gen_id() -> String {
-    let id: String = rand::rng()
-        .sample_iter(Alphanumeric)
-        .take(8)
-        .map(char::from)
-        .collect();
-    id
-}
-
-fn lahc_hist_size() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-
-    let iterator: Vec<_> = [
-        // 1, 2, 10,
-        // 20,
-        // 50,
-        100,
-        // 50, 200
-    ]
-    .into_iter()
-    .flat_map(|nr| [nr; 100])
-    .enumerate()
-    .collect();
-
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(nr, hist_size)| -> Result<()> {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::HillClimbingHandler::with_paths(
-                format!("./results/lahc_hist_size/log_e_a_{nr}_{hist_size}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
-
-        let solver = HillClimberSolver::<VecDataset>::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_starter(Trivial)
-            .set_max_steps(500_000)
-            .set_stagnation_steps(100_000)
-            .set_history_size(hist_size);
-
-        let result = solver.solve();
-        result
-            .save_json(format!("./results/lahc_hist_size/result_a_{nr}_{hist_size}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
 
     Ok(())
 }
 
-fn greedy_test() -> Result<()> {
-    let datasets = [
-        // (
-        //     Path::new("mcm-finder-lib/tests/data/Immobilized184neur/worm3.dat"),
-        //     "worm3",
-        // ),
-        (
-            Path::new("mcm-finder-lib/tests/data/MNIST11.sorted"),
-            "mnist11",
-        ),
-    ];
 
-    let settings = [
-        (InitialSolver::Merge, "m_1"),
-        (InitialSolver::MergeBeam { beam_size: 2 }, "m_2"),
-        (InitialSolver::MergeBeam { beam_size: 5 }, "m_5"),
-        (InitialSolver::MergeBeam { beam_size: 20 }, "m_20"),
-        (InitialSolver::MergeBeam { beam_size: 100 }, "m_100"),
-        (InitialSolver::Construct, "c_1"),
-        (InitialSolver::ConstructBeam { beam_size: 2 }, "c_2"),
-        (InitialSolver::ConstructBeam { beam_size: 5 }, "c_5"),
-        (InitialSolver::ConstructBeam { beam_size: 20 }, "c_20"),
-        (InitialSolver::ConstructBeam { beam_size: 100 }, "c_100"),
-        (InitialSolver::None, "n"),
-    ];
+// Function access data folder and extract data
+fn get_epoch_files(
+    folder: &Path,    
+    prefix: &str,       //suffix for ending or prefix for beginning of file name 
+) -> std::io::Result<Vec<PathBuf>> {
+        let mut files: Vec<PathBuf> = fs::read_dir(folder)?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| {
+                p.file_name()
+		        .and_then(|s| s.to_str())
+                .is_some_and(|name| name.starts_with(prefix))}
+            ).collect();
+        files.sort();
+    Ok(files)
+}
 
-    let refinements = [
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: 100,
-                },
-                Refinements::Local,
-            ],
-            "t_100",
-        ),
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: 50,
-                },
-                Refinements::Local,
-            ],
-            "t_50",
-        ),
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: 25,
-                },
-                Refinements::Local,
-            ],
-            "t_25",
-        ),
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: 10,
-                },
-                Refinements::Local,
-            ],
-            "t_10",
-        ),
-        (vec![], "nr"),
-        (vec![Refinements::Local], "l_1"),
-        (vec![Refinements::LocalBeam { beam_size: 2 }], "l_2"),
-        (vec![Refinements::LocalBeam { beam_size: 5 }], "l_5"),
-        (vec![Refinements::LocalBeam { beam_size: 20 }], "l_20"),
-        (vec![Refinements::LocalBeam { beam_size: 100 }], "l_100"),
-    ];
 
-    let iterator: Vec<_> = settings
-        .into_iter()
-        .flat_map(|s| datasets.iter().map(move |d| (d, s.clone())))
-        .flat_map(|(d, s)| refinements.iter().map(move |r| (d, s.clone(), r)))
-        .filter(|(_, s, r)| !(s.0 == InitialSolver::None && r.0.is_empty()))
-        .collect();
-
-    par_tqdm!(iterator.into_par_iter()).try_for_each(
-        |((dataset, dataset_name), (strategy, name), (refinements, ref_name))| -> Result<()> {
-            let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-                .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                    format!("./results/greedy/log_e_{dataset_name}_{name}_{ref_name}.csv").into(),
-                ))
-                .build();
-            std::thread::spawn(|| collector.run());
-
-            let solver = GreedySolver::from_file(dataset)?
-                .set_sender(sender)
-                .set_silent(true)
-                .set_initial_solver(strategy)
-                .set_refinement_sequence(refinements.clone());
-            let result = solver.solve();
-            result
-                .save_json(
-                    format!("./results/greedy/result_{dataset_name}_{name}_{ref_name}.json").into(),
-                )
-                .into_diagnostic()?;
-            Ok(())
-        },
-    )?;
+fn aa_greedy_test( group: &str, subjects: &[i32], window_size: i32,) -> Result<()> {
+    for &subject in subjects {
+        adaptive_annealing_greedy(subject, window_size, group)?;
+    }
 
     Ok(())
 }
 
-fn tabu_test() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-    const FOLDER: &str = "results/tabu_divergence";
+fn adaptive_annealing_greedy(subject: i32, window_size: i32, group: &str) -> Result<()> {
+    
+    // Subject indexing format
+    let sub_idx = if group == "glioma" {
+        format!("{subject:04}")
+    } else if group == "HC" {
+        format!("{subject:03}")
+    } else {
+        panic!("Unknown group: {group}");
+    };
 
-    let iterator: Vec<_> = [
-        40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
-    ]
-    .into_iter()
-    .map(|q| {
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: q,
-                },
-                Refinements::Local,
-            ],
-            format!("t_{q}"),
-        )
-    })
-    .collect();
+    // Data path
+    let input_dir = format!(
+        "/scratch/users/P103630/data/pp/{group}/binarised/split/concat_window_5k_basis/{window_size:03}/{sub_idx}"
+    );
 
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(refinements, name)| -> Result<()> {
-        // for (nr, dataset) in datasets.iter().enumerate() {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                format!("./{FOLDER}/log_e_{name}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
+    // File prefix / suffix
+    let file_prefix = format!("{group}_{sub_idx}_block_00"); // use suffix .dat when only one subject per folder 
 
-        let solver = GreedySolver::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_initial_solver(InitialSolver::ConstructBeam { beam_size: 20 })
-            .set_refinement_sequence(refinements.clone());
-        let result = solver.solve();
-        result
-            .save_json(format!("./{FOLDER}/result_{name}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
+	let datasets = get_epoch_files(Path::new(&input_dir), &file_prefix,).unwrap(); 
+	
+	datasets
+	    .into_par_iter()
+	    .try_for_each(|dataset| -> Result<()> {
 
-    Ok(())
-}
+            //Extract filename without extension
+            let stem = dataset.file_stem().unwrap().to_string_lossy();
 
-fn tabu_test_2() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-    const FOLDER: &str = "results/tabu_divergence_lower";
+            //Path for log evidence record
+            let adaptive_log_path = format!("/scratch/users/P103630/data/pp/{group}/comms/windows/{sub_idx}/adaptive_annealing/{window_size:03}/{}_{window_size}_sec_log_e.csv", stem);
+            let greedy_log_path = format!("/scratch/users/P103630/data/pp/{group}/comms/windows/{sub_idx}/aa_greedy/{window_size:03}/local/del_.1_frac_.9/{}_{window_size}_sec_log_e.csv", stem);
 
-    let iterator: Vec<_> = [
-        // 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-        11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-    ]
-    .into_iter()
-    .map(|q| {
-        (
-            vec![
-                Refinements::Tabu {
-                    steps: 10_000,
-                    size: q,
-                },
-                Refinements::Local,
-            ],
-            format!("t_{q}"),
-        )
-    })
-    .collect();
+            //Path for MCM result
+            let adaptive_result_path = format!("/scratch/users/P103630/data/pp/{group}/comms/windows/{sub_idx}/adaptive_annealing/{window_size:03}/{}_{window_size}_sec_result.ron", stem);
+            let greedy_result_path = format!("/scratch/users/P103630/data/pp/{group}/comms/windows/{sub_idx}/aa_greedy/{window_size:03}/local/del_.1_frac_.9/{}_{window_size}_sec_result.ron", stem);
 
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(refinements, name)| -> Result<()> {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                format!("./{FOLDER}/log_e_{name}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
+            // Create parent directories 
+            std::fs::create_dir_all(Path::new(&adaptive_log_path).parent().unwrap(),);
+            std::fs::create_dir_all(Path::new(&greedy_log_path).parent().unwrap(),);
+            std::fs::create_dir_all(Path::new(&adaptive_result_path).parent().unwrap(),);
+            std::fs::create_dir_all(Path::new(&greedy_result_path).parent().unwrap(),);
 
-        let solver = GreedySolver::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_initial_solver(InitialSolver::ConstructBeam { beam_size: 2 })
-            .set_refinement_sequence(refinements.clone());
-        let result = solver.solve();
-        result
-            .save_json(format!("./{FOLDER}/result_{name}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
 
-    Ok(())
-}
+        	let (adaptive_collector, adaptive_sender) = 
+                CollectorBuilder::<SolverEvent>::new()
+			        .with_handler(
+				        mcm_finder_lib::logger::AnnealingHandler::with_paths(
+                            adaptive_log_path.into(),
+                        )
+				    )
+			        .build();
 
-fn pure_tabu() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-    const FOLDER: &str = "results/pure_tabu";
+		    std::thread::spawn(move || adaptive_collector.run());
 
-    let iterator: Vec<_> = (1..=100)
-        .into_iter()
-        .map(|q| {
-            (
-                vec![
-                    Refinements::Tabu {
-                        steps: 10_000,
-                        size: q,
+            let adaptive_report =
+                AdaptiveAnnealingSolver::<VecDataset>::from_file(dataset.as_path())?
+                    .set_sender(adaptive_sender)
+                    .set_starter(Trivial)
+                    .set_delta_per_step(0.1)
+                    .set_reset_fraction(0.9)
+                    .solve();
+
+            let adaptive_serialized =
+                    ron::ser::to_string_pretty(&adaptive_report, PrettyConfig::default()).unwrap();
+            let mut adaptive_file = File::create(&adaptive_result_path).unwrap();
+            adaptive_file.write_all(adaptive_serialized.as_bytes()).unwrap();
+
+            let (greedy_collector, greedy_sender) = 
+                CollectorBuilder::<SolverEvent>::new()
+                    .with_handler(
+                        mcm_finder_lib::logger::GreedyHandler::with_paths(
+                            greedy_log_path.into(),
+                        )
+                    )
+                    .build();
+            std::thread::spawn(move || greedy_collector.run());
+
+
+
+
+            let greedy_report = GreedySolver::from_file(dataset.as_path())?
+                .set_sender(greedy_sender)
+                .set_initial_solver(
+                    mcm_finder_lib::solvers::InitialSolver::External {
+                        mcm: adaptive_report.mcm,
                     },
+                )
+                .set_refinement_sequence(vec![
                     Refinements::Local,
-                ],
-                format!("t_{q}"),
-            )
-        })
-        .collect();
+                ])
+                .solve();
+	
+            let greedy_serialized =
+                    ron::ser::to_string_pretty(&greedy_report, PrettyConfig::default()).unwrap();
+            let mut greedy_file = File::create(&greedy_result_path).unwrap();
+            greedy_file.write_all(greedy_serialized.as_bytes()).unwrap();
 
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(refinements, name)| -> Result<()> {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                format!("./{FOLDER}/log_e_{name}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
+		    Ok(())
+	    })?;
 
-        let solver = GreedySolver::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_initial_solver(InitialSolver::None)
-            .set_refinement_sequence(refinements.clone());
-        let result = solver.solve();
-        result
-            .save_json(format!("./{FOLDER}/result_{name}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
-
-    Ok(())
-}
-
-fn merge_beam() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-    const FOLDER: &str = "results/merge_beam";
-
-    let iterator: Vec<_> = (1..=100)
-        .into_iter()
-        .map(|q| (InitialSolver::MergeBeam { beam_size: q }, format!("m_{q}")))
-        .collect();
-
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(initial, name)| -> Result<()> {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                format!("./{FOLDER}/log_e_{name}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
-
-        let solver = GreedySolver::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_initial_solver(initial);
-        let result = solver.solve();
-        result
-            .save_json(format!("./{FOLDER}/result_{name}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
-
-    Ok(())
-}
-
-fn local_beam() -> Result<()> {
-    let dataset = Path::new("mcm-finder-lib/tests/data/MNIST11.sorted");
-    const FOLDER: &str = "results/local_beam";
-
-    let iterator: Vec<_> = (1..=100)
-        .into_iter()
-        .map(|q| {
-            (
-                vec![
-                    Refinements::LocalBeam { beam_size: q },
-                ],
-                format!("l_{q}"),
-            )
-        })
-        .collect();
-
-    par_tqdm!(iterator.into_par_iter()).try_for_each(|(refinement, name)| -> Result<()> {
-        let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-            .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                format!("./{FOLDER}/log_e_{name}.csv").into(),
-            ))
-            .build();
-        std::thread::spawn(|| collector.run());
-
-        let solver = GreedySolver::from_file(dataset)?
-            .set_sender(sender)
-            .set_silent(true)
-            .set_initial_solver(InitialSolver::None)
-            .set_refinement_sequence(refinement);
-        let result = solver.solve();
-        result
-            .save_json(format!("./{FOLDER}/result_{name}.json").into())
-            .into_diagnostic()?;
-        Ok(())
-    })?;
-
-    Ok(())
-}
-
-fn construct_beam_timing() -> Result<()> {
-    let datasets = [
-        (
-            Path::new("mcm-finder-lib/tests/data/MNIST11.sorted"),
-            "mnist11",
-        ),
-        (
-            Path::new("mcm-finder-lib/tests/data/MNIST14.sorted"),
-            "mnist14",
-        ),
-        (
-            Path::new("mcm-finder-lib/tests/data/MNIST22.sorted"),
-            "mnist22",
-        ),
-    ];
-    const FOLDER: &str = "results/construct_beam";
-
-    let iterator: Vec<_> = (1..=100)
-        .into_iter()
-        .map(|q| {
-            (
-                InitialSolver::ConstructBeam { beam_size: q },
-                format!("c_{q}"),
-            )
-        })
-        .flat_map(|s| datasets.iter().map(move |d| (s.clone(), d)))
-        .collect();
-
-    tqdm!(iterator.into_iter()).try_for_each(
-        |((initial, name), (dataset, data_name))| -> Result<()> {
-            let (collector, sender) = CollectorBuilder::<SolverEvent>::new()
-                .with_handler(mcm_finder_lib::logger::GreedyHandler::with_paths(
-                    format!("./{FOLDER}/log_e_{name}_{data_name}.csv").into(),
-                ))
-                .build();
-            std::thread::spawn(|| collector.run());
-
-            let solver = GreedySolver::from_file(dataset)?
-                .set_sender(sender)
-                .set_silent(true)
-                .set_initial_solver(initial);
-            let result = solver.solve();
-            result
-                .save_json(format!("./{FOLDER}/result_{name}_{data_name}.json").into())
-                .into_diagnostic()?;
-            Ok(())
-        },
-    )?;
-
-    Ok(())
+	Ok(())
 }
