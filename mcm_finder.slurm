@@ -18,9 +18,9 @@ SUBJECTS=(2)
 SUBJECT="${SUBJECTS[$SLURM_ARRAY_TASK_ID]}"
 
 # Select algorithm, group, subjects, and window size
-./target/release/mcm-finder-test adaptive-greedy \
+./target/release/mcm-finder-test sa \
     --group HC \
     --subjects "$SUBJECT" \
-    --window-size 15
+    --window-size 180
 
 
