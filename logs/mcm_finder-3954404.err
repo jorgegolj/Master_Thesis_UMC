@@ -1,0 +1,7 @@
+error: unrecognized subcommand 'aa-greedy'
+
+  tip: a similar subcommand exists: 'greedy'
+
+Usage: mcm-finder-test <COMMAND>
+
+For more information, try '--help'.

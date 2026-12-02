@@ -1,0 +1,7 @@
+error: unrecognized subcommand 'adaptive-greedy'
+
+  tip: some similar subcommands exist: 'tabu-divergence', 'adaptive'
+
+Usage: mcm-finder-test <COMMAND>
+
+For more information, try '--help'.
