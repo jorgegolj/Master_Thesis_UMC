@@ -1,0 +1,2 @@
+/scratch/users/P103630/preprocessing/binarise_analysis.py:82: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/scratch/users/P103630/data_analysis/binarised/data_split_slid.py", line 14, in <module>
+    subject_data = np.load(
+        f"/scratch/users/P103630/data/pp/glioma/binarised/windows/005/5_sec_bin_210_theta_180_HC_{subject:04d}_norm.npy")
+  File "/appdata/users/P103630/miniconda3/envs/thesis/lib/python3.14/site-packages/numpy/lib/_npyio_impl.py", line 454, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/users/P103630/data/pp/glioma/binarised/windows/005/5_sec_bin_210_theta_180_HC_0001_norm.npy'

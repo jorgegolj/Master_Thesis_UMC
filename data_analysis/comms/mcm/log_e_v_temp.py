@@ -4,24 +4,22 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 csv_files = [
-    "/scratch/users/P103630/data/pp/HC/comms/windows/002/adaptive_annealing/015/HC_002_block_000_15_sec_log_e.csv",
-    "/scratch/users/P103630/data/pp/HC/comms/windows/002/adaptive_annealing/015/HC_002_block_005_15_sec_log_e.csv",
-    "/scratch/users/P103630/data/pp/HC/comms/windows/002/annealing/015/HC_002_block_000_15_sec_log_e.csv",
-    "/scratch/users/P103630/data/pp/HC/comms/windows/002/annealing/015/HC_002_block_005_15_sec_log_e.csv",
+    "/scratch/users/P103630/data/pp/HC/comms/windows/002/annealing/180/HC_002_block_000_180_sec_log_e.csv",
+    "/scratch/users/P103630/data/pp/HC/comms/windows/002/annealing/060/HC_002_block_000_60_sec_log_e.csv",
+    "/scratch/users/P103630/data/pp/HC/comms/windows/002/annealing/030/HC_002_block_000_30_sec_log_e.csv",
     #"/scratch/users/P103630/data/pp/HC/comms/windows/002/parallel_tempering/015/HC_002_block_000_15_sec_log_e.csv",
     #"/scratch/users/P103630/data/pp/HC/comms/windows/002/parallel_tempering/015/HC_002_block_005_15_sec_log_e.csv",
 ]
 
 labels = [
-    "aa: 15 sec (block 000)",
-    "aa: 15 sec (block 005)",
-    "sa: 15 sec (block 000)",
-    "sa: 15 sec (block 005)",
+    "180",
+    "60",
+    "30",
     #"pt: 15 sec (block 000)",
     #"pt: 15 sec (block 005)"
 ]
 
-sample_sizes = [15000,15000, 15000, 15000]
+sample_sizes = [180000,60000, 30000]
 
 colors = [
     "#000000",  # black
@@ -39,9 +37,13 @@ plt.figure(figsize=(10, 6))
 for i, (file, label) in enumerate(zip(csv_files, labels)):
 
     df = pd.read_csv(file)
+    mask = df["temperature"] < 1000
 
-    temperature = df["temperature"].values
-    log_e = df["log_e"].values
+    temperature = df.loc[mask, "temperature"].to_numpy()
+    log_e = df.loc[mask, "log_e"].to_numpy()
+
+    #temperature = df["temperature"].values
+    #log_e = df["log_e"].values
     
     compres = log_e / sample_sizes[i]
 

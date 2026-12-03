@@ -3,12 +3,15 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-block_size = 15
-subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+subjects = [ 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]                    # Subject idx
+window = 15                     # Duration of window (sec) used for binarisation and MCM extraction
+clust = 17                      # Number of communities for hierarchical clustering (based on mean ICCs per window size)
+n_rois = 210                    # Number of ROIs
+group = "HC"                # HC or glioma
 
 
 # Directory of block samples
-data_dir = Path(f"/scratch/users/P103630/data/pp/glioma/comms/windows/")
+data_dir = Path(f"/scratch/users/P103630/data/pp/{group}/comms/windows/")
 
 
 all_counts = []
@@ -17,10 +20,16 @@ min_counts = []
 max_counts = []
 
 for i, subject in enumerate(subjects):
-    sub_idx = f"{subject:04d}"
-    blo_idx = f"{block_size:03d}"
+
+    # Indexing format
+    if group == "glioma":
+        sub_idx = f"{subject:04d}"
+    elif group == "HC":
+        sub_idx = f"{subject:03d}"
+
+    blo_idx = f"{window:03d}"
     
-    blo_dir = data_dir / sub_idx / blo_idx
+    blo_dir = data_dir / sub_idx  / blo_idx
     print(blo_dir)
 
     files = sorted(blo_dir.glob("*.ron"))
@@ -88,7 +97,7 @@ plt.rcParams.update({
 	})
 plt.xlabel("Subject Index")
 plt.ylabel("Number of Communities")
-plt.title("Community Count Across Glioma Patients")
+plt.title(f"Community Count Across {group}")
 plt.grid(
     True,
     which="major",
@@ -97,5 +106,5 @@ plt.grid(
 plt.legend()
 plt.tight_layout()
 
-plt.savefig("/scratch/users/P103630/plots/com_analysis/com_analysis_glioma.pdf", format="pdf")
+plt.savefig(f"/scratch/users/P103630/plots/com_analysis/com_analysis_{group}.png", format="png")
 plt.show()

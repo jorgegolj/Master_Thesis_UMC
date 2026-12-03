@@ -43,58 +43,58 @@ class SpinModelIntro(Scene):
 
         # Show the two possible states of a single spin.
         state_spin = self.make_spin(ORIGIN)
-        state_label = Text("1", font_size=30).next_to(
-            state_spin, DOWN, buff=0.55
-        )
-        self.play(FadeIn(state_spin), Write(state_label))
+        self.play(FadeIn(state_spin))
         self.wait(1)
-
-        down_label = Text("0", font_size=30).move_to(state_label)
+        
         self.play(
             state_spin[0].animate.rotate(PI),
-            Transform(state_label, down_label),
         )
         self.wait(1)
+        
+        
+        p1 = LEFT * 1.5 + DOWN * 0.15
+        p2 = RIGHT * 1.5 + DOWN * 0.15
+        p3 = UP * 1.45 + DOWN * 0.15
+        p4 = DOWN * 1.45 + UP * 0.15
+
+        spin1 = self.make_spin(p1)
+        spin2 = self.make_spin(p2)
+
+        self.play(
+            FadeOut(state_spin))
+
+        self.play(FadeIn(spin1), FadeIn(spin2.rotate(PI)))
+
+        up_label = Text("1", font_size=30).next_to(
+            spin1, DOWN, buff=0.55
+        )
+        down_label = Text("0", font_size=30).next_to(
+            spin2, DOWN, buff=0.55
+        )
+        self.play(Write(up_label), Write(down_label))
 
         # Switch to the interaction diagram.
-        self.play(
-            FadeOut(state_spin),
-            FadeOut(state_label),
+        
+        self.wait(5)
+        self.play(FadeOut(up_label, down_label),
             Transform(
                 phase,
                 Text("Interactions", font_size=32).move_to(phase),
             ),
         )
 
-        p1 = LEFT * 1.5 + DOWN * 0.15
-        p2 = RIGHT * 1.5 + DOWN * 0.15
-        p3 = UP * 1.45 + DOWN * 0.15
-
-        # First order: one node, highlighted.
-        spin1 = self.make_spin(p1)
-        glow1 = self.make_glow(p1)
-        label1 = Text("First-order interaction", font_size=28).to_edge(
-            DOWN, buff=0.55
-        )
-
-        self.play(FadeIn(glow1), FadeIn(spin1), Write(label1))
-        self.wait(0.8)
-
         # Second order: a second node and the edge joining the pair.
-        spin2 = self.make_spin(p2)
         edge12 = self.make_edge(p1, p2)
         label2 = Text("Second-order interaction", font_size=28).to_edge(
             DOWN, buff=0.55
         )
 
         self.play(
-            FadeOut(glow1),
-            FadeIn(spin2),
             Create(edge12),
         )
         self.play(
             edge12.animate.set_color(YELLOW).set_stroke(width=7),
-            ReplacementTransform(label1, label2),
+            Write(label2),
         )
         self.wait(0.8)
 
@@ -105,7 +105,7 @@ class SpinModelIntro(Scene):
             FadeOut(edge12),
             FadeIn(spin3))
 
-        face = Polygon(
+        tria = Polygon(
             p1,
             p2,
             p3,
@@ -113,22 +113,48 @@ class SpinModelIntro(Scene):
             fill_color=YELLOW,
             fill_opacity=0.22,
         )
-        face.set_z_index(0)
+        tria.set_z_index(0)
 
         label3 = Text("Third-order interaction", font_size=28).to_edge(
             DOWN, buff=0.55
         )
         self.play(
-            FadeIn(face),
+            FadeIn(tria),
             ReplacementTransform(label2, label3),
         )
+        self.wait(0.8)
+
+        # Fourth order
+
+        spin4 = self.make_spin(p4)
+
+        self.play(FadeOut(tria),
+            FadeIn(spin4.rotate(PI)))
+
+        square = Polygon(
+            p1,
+            p3,
+            p2,
+            p4,
+            stroke_width=0,
+            fill_color=GREEN,
+            fill_opacity=0.22,
+        )
+
+        square.set_z_index(0)
+
+        label4 = Text("Fourth-order interaction", font_size=28).to_edge(
+            DOWN, buff=0.55
+        )
+
+        self.play(
+            FadeIn(square),
+            ReplacementTransform(label3, label4),
+        )
+
         self.wait(2)
 
-        self.play(FadeOut(
-            face,
-            label3
-            ))
-
+        self.play(FadeOut(square, spin1, spin2, spin3, spin4, label4))
 
 class InteractionVectorSummary(Scene):
     def make_spin(self, point):
@@ -230,7 +256,7 @@ class InteractionVectorSummary(Scene):
 
         card_4body = self.make_card(
             "4-body interaction",
-            "{1, 1, 1, 1, 0}",
+            "{1, 1, 1, 0, 1}",
         )
         self.play(FadeIn(square), FadeIn(card_4body))
         self.wait(2)
@@ -296,30 +322,3 @@ class InteractionVectorSummary(Scene):
         note.move_to(RIGHT * 4.15 + DOWN)
         self.play(FadeIn(final_equation), FadeIn(note))
         self.wait(10)
-
-import nibabel as nib
-import numpy as np
-
-
-class NiftiInteractionVector(Scene):
-    def construct(self):
-        image = nib.load("/scratch/users/P103630/plots/brain/BNA_atlas_MNI_1mm.nii.gz")
-        data = np.asarray(image.dataobj)
-
-        # Assumption: the last dimension contains the 5 vector entries.
-        if data.ndim != 4 or data.shape[-1] != 5:
-            raise ValueError(
-                f"Expected data shaped X×Y×Z×5; got {data.shape}"
-            )
-
-        # Example: take the vector at the centre voxel.
-        i, j, k = (size // 2 for size in data.shape[:3])
-        vector = np.rint(data[i, j, k, :]).astype(int)
-
-        vector_text = "{" + ", ".join(str(value) for value in vector) + "}"
-
-        self.add(Text("Interaction vector", font_size=30).to_edge(UP))
-        self.add(Text(vector_text, font_size=34))
-
-        print("NIfTI shape:", data.shape)
-        print("Selected vector:", vector)

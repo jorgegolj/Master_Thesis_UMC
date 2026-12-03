@@ -17,9 +17,9 @@ subjects = [2]                    # Subject idx
 window = 15                     # Duration of window (sec) used for binarisation and MCM extraction
 clust = 17                      # Number of communities for hierarchical clustering (based on mean ICCs per window size)
 n_rois = 210                    # Number of ROIs
-group = "HC"                # HC or glioma
+group = "glioma"                # HC or glioma
 yeo = "Yeo7"                   #Yeo7 or Yeo17
-mask = False                     #True (only if group = glioma) or False
+mask = True                     #True (only if group = glioma) or False
 
 # Load atlas data 
 img = nib.load("/home/P103630/plots/brain_maps/BNA_atlas_MNI_1mm.nii.gz")
@@ -38,8 +38,8 @@ def plot_co_yeo_sorted(subject, window=window, clust=clust, n_rois=210, group=gr
     data_dir = (parent_dir / group / "comms" / "windows" / f"{group}_{window:03d}_sec_mcm_data_summary.h5")
     print(data_dir)
     with h5py.File(data_dir, "r") as f:
-        consensus_labels = f[f"pt_sub_{sub_idx}/labels"][:]
-        consensus = f[f"pt_sub_{sub_idx}/consensus"][:]
+        consensus_labels = f[f"sub_{sub_idx}/labels"][:]
+        consensus = f[f"sub_{sub_idx}/consensus"][:]
     
     # Reverse ordering from hemisphere (left / right -> BNA)
     left_idx = np.arange(0, n_rois, 2)
@@ -195,9 +195,9 @@ def plot_co_yeo_sorted(subject, window=window, clust=clust, n_rois=210, group=gr
     plt.suptitle(f"Consensus Matrix Clustered as {yeo} Networks ({group} = {sub_idx})")
     
     if mask == True:
-        plt.savefig(f"/scratch/users/P103630/plots/yeo/{group}/{yeo}/{window:03d}/mask/{group}_{sub_idx}_{window}_{yeo}_mask.pdf", format="pdf")
+        plt.savefig(f"/scratch/users/P103630/plots/yeo/{group}/{yeo}/{window:03d}/mask/{group}_{sub_idx}_{window}_{yeo}_mask.png", format="png")
     else:
-        plt.savefig(f"/scratch/users/P103630/plots/yeo/{group}/{yeo}/{window:03d}/{group}_{sub_idx}_{window}_{yeo}_parallel.pdf", format="pdf")
+        plt.savefig(f"/scratch/users/P103630/plots/yeo/{group}/{yeo}/{window:03d}/{group}_{sub_idx}_{window}_{yeo}.png", format="png")
     
     plt.show()
 

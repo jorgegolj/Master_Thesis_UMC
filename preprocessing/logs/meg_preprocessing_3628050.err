@@ -1,0 +1,29 @@
+usage: preprocessing.py [-h] [--timeseries TIMESERIES] [--Fs FS]
+                        --task {extract,segment,bandpass,filter,reduce}
+                        [--epoch_start_sample EPOCH_START_SAMPLE]
+                        [--n_minutes N_MINUTES]
+                        [--segment_length SEGMENT_LENGTH] [--thres1 THRES1]
+                        [--thres2 THRES2] [--idx1 IDX1] [--idx2 IDX2]
+                        --outfile OUTFILE
+preprocessing.py: error: the following arguments are required: --outfile
+/var/spool/slurmd/job3628050/slurm_script: line 32: --epoch_start_sample: command not found
+Traceback (most recent call last):
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 277, in <module>
+    main()
+    ~~~~^^
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 217, in main
+    ts = np.load(args.timeseries)
+  File "/appdata/users/P103630/miniconda3/envs/thesis/lib/python3.14/site-packages/numpy/lib/_npyio_impl.py", line 454, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/users/P103630/data/pp/glioma/segments/180_glioma_0001.npy'
+Traceback (most recent call last):
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 277, in <module>
+    main()
+    ~~~~^^
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 217, in main
+    ts = np.load(args.timeseries)
+  File "/appdata/users/P103630/miniconda3/envs/thesis/lib/python3.14/site-packages/numpy/lib/_npyio_impl.py", line 454, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/users/P103630/data/pp/glioma/filtered/theta_180_glioma_0001.npy'

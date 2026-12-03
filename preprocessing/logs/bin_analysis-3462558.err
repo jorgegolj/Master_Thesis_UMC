@@ -1,0 +1,2 @@
+/var/spool/slurmd/job3462558/slurm_script: line 13: 1772282 Killed                  python3 binarise_analysis.py
+slurmstepd-worker06: error: Detected 1 oom_kill event in StepId=3462558.batch. Some of the step tasks have been OOM Killed.

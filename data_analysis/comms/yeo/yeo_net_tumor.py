@@ -20,7 +20,7 @@ clust = 17                      # Number of communities for hierarchical cluster
 n_rois = 210                    # Number of ROIs
 group = "glioma"                # HC or glioma
 yeo = "Yeo7"                   #Yeo7 or Yeo17
-mask = True                     #True (only if group = glioma) or False
+mask = False                     #True (only if group = glioma) or False
 
 # Load atlas data 
 img = nib.load("/home/P103630/plots/brain_maps/BNA_atlas_MNI_1mm.nii.gz")

@@ -1,0 +1,22 @@
+/var/spool/slurmd/job3628052/slurm_script: line 36: 2789112 Killed                  python preprocessing.py --task segment --timeseries "/scratch/users/P103630/data/raw/glioma/sub-${SUBJECT}_ses-T1_BNA_full_epoch_run-01.asc" --epoch_start_sample 0 --segment_length 1000 --n_minutes 3 --Fs 1000 --outfile "/scratch/users/P103630/data/pp/glioma/segments/180_glioma_${SUBJECT}.npy"
+Traceback (most recent call last):
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 277, in <module>
+    main()
+    ~~~~^^
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 217, in main
+    ts = np.load(args.timeseries)
+  File "/appdata/users/P103630/miniconda3/envs/thesis/lib/python3.14/site-packages/numpy/lib/_npyio_impl.py", line 454, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/users/P103630/data/pp/glioma/segments/180_glioma_0001.npy'
+Traceback (most recent call last):
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 277, in <module>
+    main()
+    ~~~~^^
+  File "/scratch/users/P103630/preprocessing/preprocessing.py", line 217, in main
+    ts = np.load(args.timeseries)
+  File "/appdata/users/P103630/miniconda3/envs/thesis/lib/python3.14/site-packages/numpy/lib/_npyio_impl.py", line 454, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/users/P103630/data/pp/glioma/filtered/theta_180_glioma_0001.npy'
+slurmstepd-worker07: error: Detected 1 oom_kill event in StepId=3628052.batch. Some of the step tasks have been OOM Killed.

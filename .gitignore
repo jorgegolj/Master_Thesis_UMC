@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+animations/media/videos/**/partial_movie_files/
+animations/media/texts/
+animations/media/Tex/
+mcm_finder_rust/target/

@@ -13,7 +13,7 @@ from scipy.cluster.hierarchy import fcluster
 from scipy.spatial.distance import squareform
 from scipy.cluster.hierarchy import dendrogram
 
-subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]                   # Subject idx
+subjects = [1, 2]                   # Subject idx
 window = 15                     # Duration of window (sec) used for binarisation and MCM extraction
 clust = 17                      # Number of communities for hierarchical clustering (based on mean ICCs per window size)
 n_rois = 210                    # Number of ROIs
@@ -80,7 +80,7 @@ def co_tumor_mask(subject, window=window, clust=clust, n_rois=210, group=group):
     ax.set_ylabel("ROI")
 
     plt.suptitle(f"Consensus Matrix with Masked Tumor Regions ({group} = {sub_idx})")
-    plt.savefig(f"/scratch/users/P103630/plots/consensus_mat/{group}_{subject:04d}_consensus_mat_masked_lr.pdf", format="pdf")
+    plt.savefig(f"/scratch/users/P103630/plots/consensus_mat/{group}_{subject:04d}_consensus_mat_masked_lr.png", format="png")
     plt.show()
 
 for sub in subjects:
